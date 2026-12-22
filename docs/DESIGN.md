@@ -45,7 +45,7 @@ Approved by the owner on 2026-12-22.
 React:
 
 ```jsx
-import { MissMe } from "missme/react";
+import { MissMe } from "missme-ui/react";
 
 <MissMe since={invoice.lastTouched} onClean={() => markChecked(invoice.id)}>
   <InvoiceCard invoice={invoice} />
@@ -55,7 +55,7 @@ import { MissMe } from "missme/react";
 Plain JavaScript:
 
 ```js
-import { missme } from "missme";
+import { missme } from "missme-ui";
 
 const card = missme(element, { since: "2026-11-01", onClean: save });
 card.update({ since: new Date() });

@@ -19,13 +19,13 @@ Good for unpaid invoices, forgotten leads, stale tasks and anything else that sh
 ## Install
 
 ```sh
-npm install missme
+npm install missme-ui
 ```
 
 ## React
 
 ```jsx
-import { MissMe } from "missme/react";
+import { MissMe } from "missme-ui/react";
 
 <MissMe since={invoice.lastTouched} onClean={() => markChecked(invoice.id)}>
   <InvoiceCard invoice={invoice} />
@@ -37,7 +37,7 @@ import { MissMe } from "missme/react";
 ## Plain JavaScript
 
 ```js
-import { missme } from "missme";
+import { missme } from "missme-ui";
 
 const card = missme(document.querySelector("#invoice"), {
   since: "2026-11-01",
@@ -60,8 +60,8 @@ card.destroy();
 | `plant` | A potted plant wilts and drops its leaves | Tap three times or rub to water it until it flowers |
 
 ```jsx
-import { ice } from "missme";
-import { MissMe } from "missme/react";
+import { ice } from "missme-ui";
+import { MissMe } from "missme-ui/react";
 
 <MissMe since={project.lastOpened} theme={ice} onClean={reopen}>
   <ProjectCard project={project} />
@@ -89,6 +89,7 @@ Only the looks you import end up in your bundle.
 
 ## Good to know
 
+- The project is called missme. The npm package is `missme-ui`, because npm finds `missme` too close to `mime`.
 - Use it on elements that can hold a `div`, such as cards and list items. It does not suit `<img>`, `<input>` or `<tr>`.
 - While dusty, the element gets `position: relative` if it had no position, and `touch-action: pan-y` so sideways rubbing works on phones.
 - If someone cleans only part of it and leaves, the dirt settles back after four seconds.
