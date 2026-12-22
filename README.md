@@ -89,7 +89,6 @@ Only the looks you import end up in your bundle.
 
 ## Good to know
 
-- The project is called missme. The npm package is `missme-ui`, because npm finds `missme` too close to `mime`.
 - Use it on elements that can hold a `div`, such as cards and list items. It does not suit `<img>`, `<input>` or `<tr>`.
 - While dusty, the element gets `position: relative` if it had no position, and `touch-action: pan-y` so sideways rubbing works on phones.
 - If someone cleans only part of it and leaves, the dirt settles back after four seconds.
