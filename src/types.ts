@@ -12,6 +12,8 @@ export interface Scene {
   height: number;
   level: number;
   stage: Stage;
+  progress: number;
+  taps: number;
   random: () => number;
 }
 
@@ -19,16 +21,20 @@ export interface Stroke {
   from: Point;
   to: Point;
   radius: number;
+  progress: number;
 }
 
 export interface Tap {
   at: Point;
   count: number;
+  progress: number;
   width: number;
   height: number;
 }
 
 export interface Theme {
+  live?: boolean;
+  verb?: string;
   draw(ctx: CanvasRenderingContext2D, scene: Scene): void;
   wipe(ctx: CanvasRenderingContext2D, stroke: Stroke): void;
   tap?(ctx: CanvasRenderingContext2D, tap: Tap): boolean;
@@ -44,7 +50,8 @@ export interface MissMeOptions {
   intensity?: "subtle" | "full" | undefined;
   theme?: Theme | undefined;
   disabled?: boolean | undefined;
-  label?: string | undefined;
+  rub?: "hover" | "press" | undefined;
+  label?: string | ((days: number) => string) | undefined;
 }
 
 export interface MissMe {

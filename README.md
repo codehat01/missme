@@ -2,11 +2,14 @@
 
 **Your UI misses you. Leave it alone and it gathers dust.**
 
+![Rubbing dust off a card, cracking ice and watering a plant](docs/demo.gif)
+
 Wrap a card in `missme` and tell it when somebody last touched it. After a week it gets dusty. After a month it grows a cobweb. After three months a spider moves in. Rub it with a mouse or finger and it comes back clean, and your app is told.
 
 Good for unpaid invoices, forgotten leads, stale tasks and anything else that should not be ignored.
 
-- No dependencies, under 8 KB gzipped with both looks
+- Three looks: dust, ice and a thirsty plant
+- No dependencies. About 6 KB gzipped with one look, 8 KB with all three
 - Works with plain JavaScript or React
 - Buttons and links under the dust keep working
 - Mouse, touch and keyboard, with reduced motion respected
@@ -46,7 +49,13 @@ card.destroy();
 
 `clean()` plays the clean moment without calling `onClean`.
 
-## Ice
+## Pick a look
+
+| Look | When ignored | How to clean it |
+|---|---|---|
+| `dust` | Dust, a cobweb, old paper, a spider | Rub |
+| `ice` | Frost creeps in, then icicles | Tap three times to shatter it, or rub to melt it |
+| `plant` | A potted plant wilts and drops its leaves | Tap three times or rub to water it until it flowers |
 
 ```jsx
 import { ice } from "missme";
@@ -57,7 +66,7 @@ import { MissMe } from "missme/react";
 </MissMe>
 ```
 
-Old cards freeze over. Three taps shatter the ice, and rubbing melts it.
+Only the looks you import end up in your bundle.
 
 ## Save the date
 
@@ -71,9 +80,10 @@ Old cards freeze over. Three taps shatter the ice, and rubbing melts it.
 | `onClean` | Runs once when a person finishes cleaning | none |
 | `stages` | Days until dust, cobweb, old paper and spider | `[7, 30, 60, 90]` |
 | `intensity` | `"full"`, or `"subtle"` for light dust only | `"full"` |
-| `label` | Text of the button that keyboard and screen reader users get | `"Dust off"` |
+| `rub` | `"hover"` cleans as the mouse moves over it. `"press"` needs the mouse button held, so nobody cleans by accident. Touch works the same in both | `"hover"` |
+| `label` | Text of the button that keyboard and screen reader users get. Text, or a function that receives the number of days | `"Dust off (untouched for 40 days)"` |
 | `disabled` | Turns the effect off | `false` |
-| `theme` | `dust`, `ice` or your own | `dust` |
+| `theme` | `dust`, `ice`, `plant` or your own | `dust` |
 
 ## Good to know
 
@@ -81,7 +91,8 @@ Old cards freeze over. Three taps shatter the ice, and rubbing melts it.
 - While dusty, the element gets `position: relative` if it had no position, and `touch-action: pan-y` so sideways rubbing works on phones.
 - If someone cleans only part of it and leaves, the dirt settles back after four seconds.
 - Tapping a button on a frozen card still presses the button.
-- Dust and ice are hidden when the page is printed.
+- With `rub="press"`, text on a dirty element cannot be selected until it is clean.
+- All looks are hidden when the page is printed.
 - The package ships as ES modules.
 
 ## Your own theme
@@ -108,7 +119,7 @@ const snow = {
 };
 ```
 
-Themes can also have `tap`, `finish` and `dress`. See `src/ice.ts` and `src/dust.ts` for working examples.
+Themes can also have `tap`, `finish` and `dress`. See `src/dust.ts`, `src/ice.ts` and `src/plant.ts` for working examples.
 
 The theme format may change before 1.0.
 

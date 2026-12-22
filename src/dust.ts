@@ -82,6 +82,7 @@ function grain(): HTMLCanvasElement {
 }
 
 export const dust: Theme = {
+  verb: "Dust off",
   draw(ctx, { width, height, level, stage, random }) {
     if (stage >= 3) {
       ctx.fillStyle = "rgba(190,150,70,.1)";

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-type Win = Window & { start(o: object): void; ago(d: number): number; handle: { update(o: object): void; clean(): void; destroy(): void }; cleaned: number; ready: boolean; lib: { missme: Function; dust: { draw: Function }; ice: { draw: Function } } };
+type Win = Window & { start(o: object): void; ago(d: number): number; handle: { update(o: object): void; clean(): void; destroy(): void }; cleaned: number; ready: boolean; lib: { missme: Function; dust: { draw: Function }; ice: { draw: Function }; plant: { draw: Function } } };
 declare const window: Win;
 
 async function open(page: Page, days: number, extra: object = {}) {
@@ -165,7 +165,7 @@ test("subtle has no web, paper or spider", async ({ page }) => {
   expect(await alpha(page)).toBeLessThan(60);
 });
 
-for (const look of ["dust", "ice"] as const) test(`text stays readable under the thickest ${look}`, async ({ page }) => {
+for (const look of ["dust", "ice", "plant"] as const) test(`text stays readable under the thickest ${look}`, async ({ page }) => {
   await page.goto("/test/browser/plain.html");
   await page.waitForFunction(() => window.ready);
   const worst = await page.evaluate(name => {
@@ -182,9 +182,9 @@ for (const look of ["dust", "ice"] as const) test(`text stays readable under the
       canvas.width = width;
       canvas.height = height;
       const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
-      window.lib[name].draw(ctx, { width, height, level: 1, stage: 4, random: Math.random });
+      window.lib[name].draw(ctx, { width, height, level: 1, stage: 4, progress: 0, taps: 0, random: Math.random });
       const data = ctx.getImageData(0, 0, width, height).data;
-      const rim = name === "ice" ? cell : 0;
+      const rim = name === "dust" ? 0 : cell;
       for (let y = 100; y < height - rim; y += cell) for (let x = rim; x < width - rim; x += cell) {
         const sums = [0, 0, 0, 0];
         for (let j = 0; j < cell; j++) for (let i = 0; i < cell; i++) {
@@ -239,7 +239,7 @@ test("a finger rubs sideways and still scrolls", async ({ browser, browserName }
   await context.close();
 });
 
-for (const look of ["dust", "ice"] as const) test(`a hundred ${look} cards stay smooth`, async ({ page, browserName }) => {
+for (const look of ["dust", "ice", "plant"] as const) test(`a hundred ${look} cards stay smooth`, async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "one engine is enough for timing");
   await page.goto("/test/browser/plain.html");
   await page.waitForFunction(() => window.ready);
@@ -324,7 +324,7 @@ test("ice also melts by rubbing, and its button works by keyboard", async ({ pag
   await expect(layers(page)).toHaveCount(0);
   await page.evaluate(() => window.handle.update({ since: window.ago(50) }));
   await painted(page);
-  await page.getByRole("button", { name: "Dust off" }).focus();
+  await page.getByRole("button", { name: "Break the ice (untouched for 50 days)" }).focus();
   await page.keyboard.press("Enter");
   expect(await cleaned(page)).toBe(2);
   await expect(layers(page)).toHaveCount(0);
@@ -352,4 +352,87 @@ test("half-wiped dust settles again after the person leaves", async ({ page }) =
   expect(await cleaned(page)).toBe(0);
   await rub(page);
   expect(await cleaned(page)).toBe(1);
+});
+
+const leafiness = (page: Page) => page.evaluate(() => {
+  const canvas = document.querySelector<HTMLCanvasElement>("#card [data-missme] canvas")!;
+  const data = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data;
+  let green = 0;
+  for (let i = 0; i < data.length; i += 4) if (data[i + 3]! > 200 && data[i + 1]! > data[i]! * 1.05 && data[i + 1]! > data[i + 2]! * 1.3) green++;
+  return green / (canvas.width / 400) ** 2;
+});
+
+const pot = async (page: Page, days = 95) => {
+  await open(page, 2);
+  await page.evaluate(d => window.handle.update({ since: window.ago(d), theme: window.lib.plant as never }), days);
+  await painted(page);
+};
+
+test("a dry plant turns green as it is watered, then goes away", async ({ page }) => {
+  await pot(page);
+  expect(await leafiness(page)).toBeLessThan(20);
+  await rub(page, 0.6);
+  await expect.poll(() => leafiness(page)).toBeGreaterThan(100);
+  expect(await cleaned(page)).toBe(0);
+  await page.evaluate(() => { document.getElementById("card")!.style.width = "520px"; });
+  await page.waitForFunction(() => document.querySelector<HTMLCanvasElement>("[data-missme] canvas")!.width >= 520);
+  expect(await leafiness(page)).toBeGreaterThan(50);
+  await rub(page);
+  expect(await cleaned(page)).toBe(1);
+  await expect(layers(page)).toHaveCount(0);
+});
+
+test("three taps water a plant", async ({ page }) => {
+  await pot(page);
+  const box = (await page.locator("#card").boundingBox())!;
+  for (let i = 0; i < 3; i++) {
+    expect(await cleaned(page)).toBe(0);
+    await page.mouse.click(box.x + 60 + i * 20, box.y + 40);
+  }
+  expect(await cleaned(page)).toBe(1);
+  await expect(layers(page)).toHaveCount(0);
+});
+
+test("a plant left half watered wilts again", async ({ page }) => {
+  await pot(page);
+  await rub(page, 0.6);
+  await expect.poll(() => leafiness(page)).toBeGreaterThan(100);
+  await page.mouse.move(700, 500);
+  await expect.poll(() => leafiness(page), { timeout: 8000 }).toBeLessThan(20);
+});
+
+test("press mode ignores hovering and counts deliberate rubs", async ({ page }) => {
+  await open(page, 95, { rub: "press" });
+  const before = await alpha(page);
+  await rub(page);
+  expect(await alpha(page)).toBeCloseTo(before, 1);
+  expect(await cleaned(page)).toBe(0);
+  const box = (await page.locator("#card").boundingBox())!;
+  await page.mouse.move(box.x + 5, box.y + 5);
+  await page.mouse.down();
+  await rub(page);
+  await page.mouse.up();
+  expect(await cleaned(page)).toBe(1);
+  expect(await page.evaluate(() => getSelection()!.toString())).toBe("");
+  await expect(layers(page)).toHaveCount(0);
+  expect(await page.locator("#card").getAttribute("style")).toBeFalsy();
+});
+
+test("dragging across ice is not a tap", async ({ page }) => {
+  await freeze(page);
+  const box = (await page.locator("#card").boundingBox())!;
+  for (let i = 0; i < 4; i++) {
+    await page.mouse.move(box.x + 40, box.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 200, box.y + 44, { steps: 4 });
+    await page.mouse.up();
+  }
+  expect(await cleaned(page)).toBe(0);
+});
+
+test("the button says how long it has been, in any language", async ({ page }) => {
+  await open(page, 40);
+  await expect(page.getByRole("button", { name: "Dust off (untouched for 40 days)" })).toHaveCount(1);
+  await page.evaluate(() => window.handle.update({ label: (days: number) => `${days} din` }));
+  await expect(page.getByRole("button", { name: "40 din" })).toHaveCount(1);
 });

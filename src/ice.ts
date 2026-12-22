@@ -59,6 +59,7 @@ function crack(ctx: CanvasRenderingContext2D, at: Point, reach: number): void {
 }
 
 export const ice: Theme = {
+  verb: "Break the ice",
   draw(ctx, { width, height, level, stage, random }: Scene) {
     ctx.fillStyle = `rgba(150,196,222,${0.05 + level * 0.06})`;
     ctx.fillRect(0, 0, width, height);

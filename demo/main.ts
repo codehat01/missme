@@ -1,13 +1,15 @@
-import { ice, missme } from "../src/index.js";
+import { ice, missme, plant, type Theme } from "../src/index.js";
 
 const DAY = 86_400_000;
-const invoices = [
+const invoices: { who: string; amount: string; days: number; dark: boolean; theme?: Theme }[] = [
   { who: "Lakshmi Bakery", amount: "₹18,400", days: 0, dark: false },
   { who: "Kovai Steel Works", amount: "₹2,36,000", days: 9, dark: false },
   { who: "Marina Travels", amount: "₹54,750", days: 40, dark: true },
   { who: "Old Town Printers", amount: "₹91,200", days: 95, dark: false },
-  { who: "Nila Textiles", amount: "₹1,12,500", days: 50, dark: true, cold: true },
-  { who: "Harbour Seafoods", amount: "₹67,300", days: 95, dark: false, cold: true }
+  { who: "Nila Textiles", amount: "₹1,12,500", days: 50, dark: true, theme: ice },
+  { who: "Harbour Seafoods", amount: "₹67,300", days: 95, dark: false, theme: ice },
+  { who: "Green Leaf Organics", amount: "₹42,900", days: 32, dark: false, theme: plant },
+  { who: "Hilltop Nursery", amount: "₹1,08,000", days: 95, dark: true, theme: plant }
 ];
 const main = document.getElementById("cards")!;
 const slider = document.getElementById("days") as HTMLInputElement;
@@ -32,7 +34,7 @@ const cards = invoices.map(invoice => {
     show();
     dusty.update({ since: since() });
   };
-  const dusty = missme(card, { since: since(), onClean: touched, theme: invoice.cold ? ice : undefined, label: `Dust off ${invoice.who}` });
+  const dusty = missme(card, { since: since(), onClean: touched, theme: invoice.theme });
   button.addEventListener("click", () => {
     button.textContent = "Reminder sent";
     setTimeout(() => { button.textContent = "Send reminder"; }, 1500);

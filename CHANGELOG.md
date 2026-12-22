@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- New `plant` look: a potted plant wilts when ignored. Rub or tap to water it until it flowers.
+- New `rub: "press"` option, so only a deliberate rub counts with a mouse.
+- The keyboard and screen reader button now says how long the element was left alone. `label` can be a function for other languages.
+- Dragging across ice no longer counts as a tap.
+
 ## 0.2.0
 
 - New `ice` look: frost creeps in from the edges, and three taps shatter it. Rubbing melts it.

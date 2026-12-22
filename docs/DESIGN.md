@@ -19,7 +19,7 @@ It should be fun enough to share as a five-second video, and useful enough to ke
 
 ## Not in v0.1
 
-- Ice (planned for v0.2) and plant (planned for v0.3).
+- Ice (built in v0.2) and plant (built in v0.3).
 - Vue, Svelte or Angular wrappers.
 - Saving dates. The app owns its data and passes in `since`.
 - Sound.

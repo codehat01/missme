@@ -8,7 +8,7 @@ const DONE = 0.7;
 const SETTLE = 4000;
 const MAX_PIXELS = 4_000_000;
 const HIDDEN = "position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;left:8px;bottom:8px;pointer-events:none";
-const SHOWN = "position:absolute;left:8px;bottom:8px;pointer-events:auto;padding:8px 14px;font:600 14px/1.2 system-ui,sans-serif;color:#fff;background:#222;border:2px solid #fff;border-radius:6px;outline:2px solid #222;cursor:pointer";
+const SHOWN = "position:absolute;left:8px;bottom:8px;pointer-events:auto;max-width:calc(100% - 16px);padding:8px 14px;font:600 14px/1.2 system-ui,sans-serif;color:#fff;background:#222;border:2px solid #fff;border-radius:6px;outline:2px solid #222;cursor:pointer";
 const isCalm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function seeded(seed: number): () => number {
@@ -40,6 +40,13 @@ export function missme(element: HTMLElement, options: MissMeOptions): MissMe {
     return { days, stage: subtle && stage > 1 ? 1 as const : stage, level: subtle ? Math.min(0.35, level) : level };
   }
 
+  function describe(days: number): string {
+    const { label, theme = dust } = current;
+    if (typeof label === "string") return label;
+    if (label) return label(days);
+    return `${theme.verb ?? "Clean"} (untouched for ${days} day${days === 1 ? "" : "s"})`;
+  }
+
   function sync() {
     teardown?.();
     teardown = null;
@@ -58,7 +65,9 @@ export function missme(element: HTMLElement, options: MissMeOptions): MissMe {
     const canvas = document.createElement("canvas");
     const button = document.createElement("button");
     const ctx = canvas.getContext("2d");
-    const { position, touchAction } = element.style;
+    const { position, touchAction, userSelect } = element.style;
+    const press = current.rub === "press";
+    let down: Point | null = null;
     let width = 0;
     let height = 0;
     let near = false;
@@ -77,11 +86,12 @@ export function missme(element: HTMLElement, options: MissMeOptions): MissMe {
     canvas.setAttribute("aria-hidden", "true");
     canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%";
     button.type = "button";
-    button.textContent = current.label ?? "Dust off";
+    button.textContent = describe(day);
     button.style.cssText = HIDDEN;
     layer.append(canvas, button);
     if (getComputedStyle(element).position === "static") element.style.position = "relative";
     element.style.touchAction = "pan-y";
+    if (press) element.style.userSelect = "none";
     element.append(layer);
 
     function shapeLayer() {
@@ -104,8 +114,8 @@ export function missme(element: HTMLElement, options: MissMeOptions): MissMe {
       canvas.width = Math.max(2, Math.round(width * scale));
       canvas.height = Math.max(2, Math.round(height * scale));
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
-      const scene = { width, height, level, stage, random: seeded(seed) };
-      if (kept) ctx.drawImage(kept, 0, 0, width, height);
+      const scene = { width, height, level, stage, progress: kept ? effort() : 0, taps, random: seeded(seed) };
+      if (kept && !theme.live) ctx.drawImage(kept, 0, 0, width, height);
       else theme.draw(ctx, scene);
       if (!kept || !progress) {
         grid = { width, height };
@@ -115,6 +125,10 @@ export function missme(element: HTMLElement, options: MissMeOptions): MissMe {
         dressed = true;
         actor = theme.dress?.(layer, scene);
       }
+    }
+
+    function effort(): number {
+      return progress ? Math.min(1, progress.ratio() / DONE) : 0;
     }
 
     function release() {
@@ -153,15 +167,20 @@ export function missme(element: HTMLElement, options: MissMeOptions): MissMe {
 
     function tap(event: MouseEvent) {
       if (done || !ctx || !theme.tap || !event.detail || canvas.width < 2 || button.contains(event.target as Node)) return;
+      if (down && Math.hypot(event.clientX - down.x, event.clientY - down.y) > 10) return;
       const at = locate(event);
       spot = at;
       rubbed = true;
       if (theme.speck && !isCalm()) puff(event.clientX, event.clientY, 0, -10, 14, 20, theme.speck);
-      if (theme.tap(ctx, { at, count: ++taps, width, height })) finish?.(true);
+      if (theme.tap(ctx, { at, count: ++taps, progress: effort(), width, height })) finish?.(true);
     }
 
     function wipe(event: PointerEvent) {
       if (done || !ctx || !progress || canvas.width < 2) return;
+      if (press && event.pointerType === "mouse" && !(event.buttons & 1)) {
+        last = null;
+        return;
+      }
       clearTimeout(settling);
       const to = locate(event);
       const from = last;
@@ -171,9 +190,9 @@ export function missme(element: HTMLElement, options: MissMeOptions): MissMe {
       if (!from) return;
       rubbed = true;
       const radius = brushFor(width, height);
-      theme.wipe(ctx, { from, to, radius });
       const onGrid = (point: Point) => ({ x: (point.x * grid.width) / width, y: (point.y * grid.height) / height });
       progress.mark(onGrid(from), onGrid(to));
+      theme.wipe(ctx, { from, to, radius, progress: effort() });
       actor?.startle();
       const dx = to.x - from.x;
       const dy = to.y - from.y;
@@ -191,6 +210,7 @@ export function missme(element: HTMLElement, options: MissMeOptions): MissMe {
       sight.disconnect();
       actor?.startle();
       element.style.touchAction = touchAction;
+      element.style.userSelect = userSelect;
       if (document.activeElement === button) {
         const added = !element.hasAttribute("tabindex");
         if (added) element.tabIndex = -1;
@@ -233,6 +253,7 @@ export function missme(element: HTMLElement, options: MissMeOptions): MissMe {
     sight.observe(element);
     element.addEventListener("pointermove", wipe, { signal, passive: true });
     element.addEventListener("pointerdown", event => {
+      down = { x: event.clientX, y: event.clientY };
       if (event.pointerType !== "mouse") last = null;
     }, { signal, passive: true });
     element.addEventListener("pointerleave", leave, { signal });
@@ -256,6 +277,7 @@ export function missme(element: HTMLElement, options: MissMeOptions): MissMe {
       layer.remove();
       element.style.position = position;
       element.style.touchAction = touchAction;
+      element.style.userSelect = userSelect;
     };
   }
 
@@ -272,7 +294,7 @@ export function missme(element: HTMLElement, options: MissMeOptions): MissMe {
       const nextTime = "since" in changes ? toTime(changes.since) : time;
       const nextStages = "stages" in changes ? checkStages(changes.stages) : stages;
       const moved = nextTime !== time;
-      const redraw = moved || String(nextStages) !== String(stages) || next.theme !== current.theme || next.intensity !== current.intensity || !!next.disabled !== !!current.disabled || next.label !== current.label;
+      const redraw = moved || String(nextStages) !== String(stages) || next.theme !== current.theme || next.intensity !== current.intensity || !!next.disabled !== !!current.disabled || next.rub !== current.rub || (next.label !== current.label && !(typeof next.label === "function" && typeof current.label === "function"));
       current = next;
       time = nextTime;
       stages = nextStages;

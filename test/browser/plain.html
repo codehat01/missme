@@ -5,8 +5,8 @@
 <style>body { margin: 40px; } #card { width: 400px; height: 200px; background: #fff; border-radius: 12px; }</style>
 <div id="card"><button id="inside" style="margin:80px 150px">Pay</button></div>
 <script type="module">
-  import { missme, dust, ice } from "/src/index.ts";
-  window.lib = { missme, dust, ice };
+  import { missme, dust, ice, plant } from "/src/index.ts";
+  window.lib = { missme, dust, ice, plant };
   window.ago = days => Date.now() - days * 86400000;
   window.start = options => {
     window.cleaned = 0;
