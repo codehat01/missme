@@ -4,12 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>missme: your UI misses you</title>
+<meta name="description" content="Cards nobody touches gather dust, freeze or wilt. Rub, crack and water them back to life.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%2324413a'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.3'%3E%3Cpath d='M12 0v9M8 12 4 9 3 12M8 15l-4 1v3M16 12l4-3 1 3M16 15l4 1v3'/%3E%3C/g%3E%3Ccircle cx='12' cy='14' r='4' fill='%23fff'/%3E%3C/svg%3E">
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100vh; padding: 48px 24px 130px; background: #24413a; color: #f3ecdc; font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
   header, main { max-width: 920px; margin-inline: auto; }
   h1 { font: 600 40px/1.1 Georgia, serif; margin: 0 0 8px; }
   header p { margin: 0 0 32px; color: #cfdbd3; max-width: 56ch; }
+  header p:not(.get) { margin-bottom: 14px; }
+  .get { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+  .get code { padding: 6px 12px; border-radius: 5px; background: #172b26; font: 15px/1.4 Consolas, monospace; }
+  .get a { color: #f4c879; }
   main { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 28px; }
   .card { padding: 24px; border-radius: 8px; background: #fbf6e9; color: #26302c; box-shadow: 0 10px 24px #0004; }
   .card.dark { background: #1b1f27; color: #eef0f4; }
@@ -27,6 +33,7 @@
 <header>
   <h1>Your UI misses you</h1>
   <p>Leave these cards alone and they gather dust. Rub them with your mouse or finger to clean them. Tap the frozen ones to crack the ice, and water the thirsty plants.</p>
+  <p class="get"><code>npm install missme</code> <a href="https://github.com/codehat01/missme">Code and docs on GitHub</a></p>
 </header>
 <main id="cards"></main>
 <div class="time">

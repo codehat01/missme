@@ -2,7 +2,9 @@
 
 **Your UI misses you. Leave it alone and it gathers dust.**
 
-![Rubbing dust off a card, cracking ice and watering a plant](docs/demo.gif)
+![Rubbing dust off a card, cracking ice and watering a plant](https://raw.githubusercontent.com/codehat01/missme/main/docs/demo.gif)
+
+**[Try the live demo](https://codehat01.github.io/missme/)**
 
 Wrap a card in `missme` and tell it when somebody last touched it. After a week it gets dusty. After a month it grows a cobweb. After three months a spider moves in. Rub it with a mouse or finger and it comes back clean, and your app is told.
 
