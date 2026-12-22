@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- Flying particles are drawn only where they are, not across the whole screen. Rubbing is smoother in Safari.
+
 ## 0.3.0
 
 - New `plant` look: a potted plant wilts when ignored. Rub or tap to water it until it flowers.

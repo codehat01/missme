@@ -436,3 +436,16 @@ test("the button says how long it has been, in any language", async ({ page }) =
   await page.evaluate(() => window.handle.update({ label: (days: number) => `${days} din` }));
   await expect(page.getByRole("button", { name: "40 din" })).toHaveCount(1);
 });
+
+test("particles only cover the area they fly in", async ({ page }) => {
+  await open(page, 95);
+  await rub(page, 0.4);
+  const air = page.locator("[data-missme-air]");
+  await expect(air).toHaveCount(1);
+  const [share, box] = await air.evaluate((node: HTMLCanvasElement) => [(node.width * node.height) / (innerWidth * innerHeight), node.getBoundingClientRect().toJSON()] as const);
+  expect(share).toBeLessThan(0.6);
+  const card = (await page.locator("#card").boundingBox())!;
+  expect(box.left).toBeLessThan(card.x + card.width);
+  expect(box.right).toBeGreaterThan(card.x);
+  expect(box.bottom).toBeGreaterThan(card.y);
+});
