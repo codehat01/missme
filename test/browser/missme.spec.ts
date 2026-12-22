@@ -449,3 +449,51 @@ test("particles only cover the area they fly in", async ({ page }) => {
   expect(box.right).toBeGreaterThan(card.x);
   expect(box.bottom).toBeGreaterThan(card.y);
 });
+
+const withText = (page: Page) => page.evaluate(() => {
+  document.getElementById("card")!.insertAdjacentHTML("afterbegin", '<p id="words" style="margin:0;padding:20px">Harbour Seafoods invoice</p><input id="field" value="hello">');
+});
+const selected = (page: Page) => page.evaluate(() => getSelection()!.toString().trim());
+
+test("quick clicks and dragging do not select text while dirty", async ({ page }) => {
+  await freeze(page);
+  await withText(page);
+  const box = (await page.locator("#words").boundingBox())!;
+  await page.mouse.click(box.x + 60, box.y + 28, { clickCount: 2 });
+  expect(await selected(page)).toBe("");
+  await page.mouse.move(box.x + 25, box.y + 28);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 160, box.y + 30, { steps: 5 });
+  await page.mouse.up();
+  expect(await selected(page)).toBe("");
+  await page.mouse.click(box.x + 60, box.y + 28, { clickCount: 3 });
+  expect(await cleaned(page)).toBe(1);
+  expect(await selected(page)).toBe("");
+});
+
+test("holding the button past the end of a rub does not select text", async ({ page }) => {
+  await open(page, 95);
+  await withText(page);
+  const box = (await page.locator("#words").boundingBox())!;
+  await page.mouse.move(box.x + 25, box.y + 28);
+  await page.mouse.down();
+  await rub(page);
+  expect(await cleaned(page)).toBe(1);
+  await page.waitForTimeout(700);
+  await page.mouse.move(box.x + 25, box.y + 28);
+  await page.mouse.move(box.x + 160, box.y + 30, { steps: 5 });
+  await page.mouse.up();
+  expect(await selected(page)).toBe("");
+});
+
+test("fields stay usable while dirty, and text can be selected once clean", async ({ page }) => {
+  await open(page, 95);
+  await withText(page);
+  await page.locator("#field").dblclick();
+  expect(await page.locator("#field").evaluate((node: HTMLInputElement) => node.value.slice(node.selectionStart!, node.selectionEnd!))).toBe("hello");
+  await page.evaluate(() => window.handle.clean());
+  await expect(layers(page)).toHaveCount(0);
+  await page.waitForTimeout(700);
+  await page.locator("#words").dblclick({ position: { x: 60, y: 28 } });
+  expect(await selected(page)).not.toBe("");
+});

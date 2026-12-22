@@ -11,7 +11,7 @@ Wrap a card in `missme` and tell it when somebody last touched it. After a week 
 Good for unpaid invoices, forgotten leads, stale tasks and anything else that should not be ignored.
 
 - Three looks: dust, ice and a thirsty plant
-- No dependencies. About 6 KB gzipped with one look, 8 KB with all three
+- No dependencies. About 6 KB gzipped with dust, 9 KB with all three
 - Works with plain JavaScript or React
 - Buttons and links under the dust keep working
 - Mouse, touch and keyboard, with reduced motion respected
@@ -93,7 +93,7 @@ Only the looks you import end up in your bundle.
 - While dusty, the element gets `position: relative` if it had no position, and `touch-action: pan-y` so sideways rubbing works on phones.
 - If someone cleans only part of it and leaves, the dirt settles back after four seconds.
 - Tapping a button on a frozen card still presses the button.
-- With `rub="press"`, text on a dirty element cannot be selected until it is clean.
+- Text on a dirty element cannot be selected by clicking or dragging until it is clean. Form fields work as usual.
 - All looks are hidden when the page is printed.
 - The package ships as ES modules.
 

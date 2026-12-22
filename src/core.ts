@@ -65,7 +65,9 @@ export function missme(element: HTMLElement, options: MissMeOptions): MissMe {
     const canvas = document.createElement("canvas");
     const button = document.createElement("button");
     const ctx = canvas.getContext("2d");
-    const { position, touchAction, userSelect } = element.style;
+    const { position, touchAction } = element.style;
+    const guard = new AbortController();
+    let held = false;
     const press = current.rub === "press";
     let down: Point | null = null;
     let width = 0;
@@ -91,7 +93,6 @@ export function missme(element: HTMLElement, options: MissMeOptions): MissMe {
     layer.append(canvas, button);
     if (getComputedStyle(element).position === "static") element.style.position = "relative";
     element.style.touchAction = "pan-y";
-    if (press) element.style.userSelect = "none";
     element.append(layer);
 
     function shapeLayer() {
@@ -176,6 +177,7 @@ export function missme(element: HTMLElement, options: MissMeOptions): MissMe {
     }
 
     function wipe(event: PointerEvent) {
+      held = event.pointerType === "mouse" && event.buttons > 0;
       if (done || !ctx || !progress || canvas.width < 2) return;
       if (press && event.pointerType === "mouse" && !(event.buttons & 1)) {
         last = null;
@@ -205,12 +207,14 @@ export function missme(element: HTMLElement, options: MissMeOptions): MissMe {
       done = true;
       cleaned = true;
       clearTimeout(settling);
+      const unlock = () => setTimeout(() => guard.abort(), 500);
+      if (held) addEventListener("pointerup", unlock, { once: true });
+      else unlock();
       events.abort();
       sizes.disconnect();
       sight.disconnect();
       actor?.startle();
       element.style.touchAction = touchAction;
-      element.style.userSelect = userSelect;
       if (document.activeElement === button) {
         const added = !element.hasAttribute("tabindex");
         if (added) element.tabIndex = -1;
@@ -254,10 +258,16 @@ export function missme(element: HTMLElement, options: MissMeOptions): MissMe {
     element.addEventListener("pointermove", wipe, { signal, passive: true });
     element.addEventListener("pointerdown", event => {
       down = { x: event.clientX, y: event.clientY };
+      held = false;
       if (event.pointerType !== "mouse") last = null;
     }, { signal, passive: true });
     element.addEventListener("pointerleave", leave, { signal });
     element.addEventListener("click", tap, { signal });
+    element.addEventListener("selectstart", event => {
+      const node = event.target as Node;
+      const target = node instanceof Element ? node : node.parentElement;
+      if (!target?.closest("input,textarea,[contenteditable]")) event.preventDefault();
+    }, { signal: guard.signal });
     element.addEventListener("pointercancel", leave, { signal });
     button.addEventListener("focus", () => { button.style.cssText = SHOWN; }, { signal });
     button.addEventListener("blur", () => { button.style.cssText = HIDDEN; }, { signal });
@@ -269,6 +279,7 @@ export function missme(element: HTMLElement, options: MissMeOptions): MissMe {
     addEventListener("afterprint", () => { layer.style.visibility = ""; }, { signal });
 
     teardown = () => {
+      if (!done) guard.abort();
       done = true;
       clearTimeout(settling);
       events.abort();
@@ -277,7 +288,6 @@ export function missme(element: HTMLElement, options: MissMeOptions): MissMe {
       layer.remove();
       element.style.position = position;
       element.style.touchAction = touchAction;
-      element.style.userSelect = userSelect;
     };
   }
 

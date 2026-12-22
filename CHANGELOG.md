@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+- Quick clicks and rubbing with the mouse button held no longer select the text on the card.
+
 ## 0.3.1
 
 - Flying particles are drawn only where they are, not across the whole screen. Rubbing is smoother in Safari.
