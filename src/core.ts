@@ -1,0 +1,253 @@
+import { ageInDays, checkStages, levelOf, stageOf, toTime } from "./age.js";
+import { puff } from "./air.js";
+import { dust } from "./dust.js";
+import { brushFor, createProgress, type Progress } from "./progress.js";
+import type { MissMe, MissMeOptions, Point, Stage } from "./types.js";
+
+const DONE = 0.7;
+const MAX_PIXELS = 4_000_000;
+const HIDDEN = "position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;left:8px;bottom:8px;pointer-events:none";
+const SHOWN = "position:absolute;left:8px;bottom:8px;pointer-events:auto;padding:8px 14px;font:600 14px/1.2 system-ui,sans-serif;color:#fff;background:#222;border:2px solid #fff;border-radius:6px;outline:2px solid #222;cursor:pointer";
+const isCalm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function seeded(seed: number): () => number {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function missme(element: HTMLElement, options: MissMeOptions): MissMe {
+  let current = { ...options };
+  let time = toTime(current.since);
+  let stages = checkStages(current.stages);
+  let cleaned = false;
+  let teardown: (() => void) | null = null;
+  let day = -1;
+  let rubbed = false;
+  let finish: ((byUser: boolean) => void) | null = null;
+  const seed = Math.floor(Math.random() * 2 ** 31);
+  const life = new AbortController();
+
+  function measure() {
+    const days = ageInDays(time, Date.now());
+    const subtle = current.intensity === "subtle";
+    const stage = stageOf(days, stages);
+    const level = levelOf(days, stages);
+    return { days, stage: subtle && stage > 1 ? 1 as const : stage, level: subtle ? Math.min(0.35, level) : level };
+  }
+
+  function sync() {
+    teardown?.();
+    teardown = null;
+    finish = null;
+    rubbed = false;
+    const { days, stage, level } = measure();
+    day = Math.floor(days);
+    if (!current.disabled && !cleaned && stage > 0) mount(stage, level);
+  }
+
+  function mount(stage: Stage, level: number) {
+    const theme = current.theme ?? dust;
+    const events = new AbortController();
+    const { signal } = events;
+    const layer = document.createElement("div");
+    const canvas = document.createElement("canvas");
+    const button = document.createElement("button");
+    const ctx = canvas.getContext("2d");
+    const { position, touchAction } = element.style;
+    let width = 0;
+    let height = 0;
+    let near = false;
+    let done = false;
+    let last: Point | null = null;
+    let progress: Progress | null = null;
+    let grid = { width: 1, height: 1 };
+    let actor: { startle(): void } | void;
+    let dressed = false;
+
+    layer.dataset.missme = "";
+    layer.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1";
+    canvas.setAttribute("aria-hidden", "true");
+    canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%";
+    button.type = "button";
+    button.textContent = current.label ?? "Dust off";
+    button.style.cssText = HIDDEN;
+    layer.append(canvas, button);
+    if (getComputedStyle(element).position === "static") element.style.position = "relative";
+    element.style.touchAction = "pan-y";
+    element.append(layer);
+
+    function shapeLayer() {
+      const own = getComputedStyle(element).borderRadius;
+      const inner = element.children.length === 2 ? element.firstElementChild : null;
+      layer.style.borderRadius = parseFloat(own) || !inner ? own : getComputedStyle(inner).borderRadius;
+    }
+
+    function paint() {
+      if (done || !ctx) return;
+      const nextWidth = layer.offsetWidth;
+      const nextHeight = layer.offsetHeight;
+      if (!near || !nextWidth || !nextHeight) return;
+      if (canvas.width > 1 && nextWidth === width && nextHeight === height) return;
+      const kept = rubbed && canvas.width > 1 ? copy(canvas) : null;
+      width = nextWidth;
+      height = nextHeight;
+      shapeLayer();
+      const scale = Math.min(devicePixelRatio || 1, 2, Math.sqrt(MAX_PIXELS / (width * height)));
+      canvas.width = Math.max(2, Math.round(width * scale));
+      canvas.height = Math.max(2, Math.round(height * scale));
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      const scene = { width, height, level, stage, random: seeded(seed) };
+      if (kept) ctx.drawImage(kept, 0, 0, width, height);
+      else theme.draw(ctx, scene);
+      if (!kept || !progress) {
+        grid = { width, height };
+        progress = createProgress(width, height, brushFor(width, height));
+      }
+      if (!dressed) {
+        dressed = true;
+        actor = theme.dress?.(layer, scene);
+      }
+    }
+
+    function release() {
+      if (rubbed || done) return;
+      canvas.width = 1;
+      canvas.height = 1;
+    }
+
+    function wipe(event: PointerEvent) {
+      if (done || !ctx || !progress || canvas.width < 2) return;
+      const box = canvas.getBoundingClientRect();
+      const to = { x: ((event.clientX - box.left) * width) / box.width, y: ((event.clientY - box.top) * height) / box.height };
+      const from = last;
+      if (from && Math.hypot(to.x - from.x, to.y - from.y) < 2) return;
+      last = to;
+      if (!from) return;
+      rubbed = true;
+      const radius = brushFor(width, height);
+      theme.wipe(ctx, { from, to, radius });
+      const onGrid = (point: Point) => ({ x: (point.x * grid.width) / width, y: (point.y * grid.height) / height });
+      progress.mark(onGrid(from), onGrid(to));
+      actor?.startle();
+      const dx = to.x - from.x;
+      const dy = to.y - from.y;
+      if (theme.speck && !isCalm()) puff(event.clientX, event.clientY, dx, dy, Math.min(10, 2 + Math.hypot(dx, dy) / 5), radius * 1.3, theme.speck);
+      if (progress.ratio() >= DONE) finish?.(true);
+    }
+
+    finish = byUser => {
+      if (done) return;
+      done = true;
+      cleaned = true;
+      events.abort();
+      sizes.disconnect();
+      sight.disconnect();
+      actor?.startle();
+      element.style.touchAction = touchAction;
+      if (document.activeElement === button) {
+        const added = !element.hasAttribute("tabindex");
+        if (added) element.tabIndex = -1;
+        element.focus({ preventScroll: true });
+        if (added) element.addEventListener("blur", () => element.removeAttribute("tabindex"), { once: true });
+      }
+      button.remove();
+      if (isCalm() || !near) {
+        teardown?.();
+        teardown = null;
+      } else {
+        const box = layer.getBoundingClientRect();
+        if (theme.speck) {
+          for (let i = 0; i < 16; i++) puff(box.left + Math.random() * box.width, box.top + Math.random() * box.height, 0, -8, 7, 30, theme.speck);
+        }
+        const shine = document.createElement("div");
+        shine.style.cssText = "position:absolute;inset:-20% auto -20% 0;width:45%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent)";
+        layer.append(shine);
+        canvas.animate({ opacity: [1, 0] }, { duration: 420, fill: "forwards" });
+        shine.animate({ transform: ["translateX(-120%) skewX(-18deg)", "translateX(340%) skewX(-18deg)"] }, { duration: 700, easing: "ease-out", fill: "forwards" }).onfinish = () => {
+          if (!layer.isConnected) return;
+          teardown?.();
+          teardown = null;
+        };
+      }
+      if (byUser) current.onClean?.();
+    };
+
+    const sizes = new ResizeObserver(paint);
+    const sight = new IntersectionObserver(entries => {
+      near = entries[entries.length - 1]!.isIntersecting;
+      if (near) paint();
+      else release();
+    }, { rootMargin: "200px" });
+    sizes.observe(element);
+    sight.observe(element);
+    element.addEventListener("pointermove", wipe, { signal, passive: true });
+    element.addEventListener("pointerdown", event => {
+      if (event.pointerType !== "mouse") last = null;
+    }, { signal, passive: true });
+    element.addEventListener("pointerleave", () => { last = null; }, { signal });
+    element.addEventListener("pointercancel", () => { last = null; }, { signal });
+    button.addEventListener("focus", () => { button.style.cssText = SHOWN; }, { signal });
+    button.addEventListener("blur", () => { button.style.cssText = HIDDEN; }, { signal });
+    button.addEventListener("click", event => {
+      event.stopPropagation();
+      finish?.(true);
+    }, { signal });
+    addEventListener("beforeprint", () => { layer.style.visibility = "hidden"; }, { signal });
+    addEventListener("afterprint", () => { layer.style.visibility = ""; }, { signal });
+
+    teardown = () => {
+      done = true;
+      events.abort();
+      sizes.disconnect();
+      sight.disconnect();
+      layer.remove();
+      element.style.position = position;
+      element.style.touchAction = touchAction;
+    };
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && !cleaned && !rubbed && Math.floor(measure().days) !== day) sync();
+  }, { signal: life.signal });
+
+  sync();
+
+  return {
+    update(changes) {
+      if (life.signal.aborted) return;
+      const next = { ...current, ...changes };
+      const nextTime = "since" in changes ? toTime(changes.since) : time;
+      const nextStages = "stages" in changes ? checkStages(changes.stages) : stages;
+      const moved = nextTime !== time;
+      const redraw = moved || String(nextStages) !== String(stages) || next.theme !== current.theme || next.intensity !== current.intensity || !!next.disabled !== !!current.disabled || next.label !== current.label;
+      current = next;
+      time = nextTime;
+      stages = nextStages;
+      const fading = cleaned && teardown !== null && !current.disabled;
+      if (moved) cleaned = false;
+      if (redraw && !(fading && (!moved || measure().stage === 0))) sync();
+    },
+    clean() {
+      if (finish) finish(false);
+      else cleaned = true;
+    },
+    destroy() {
+      life.abort();
+      teardown?.();
+      teardown = null;
+      finish = null;
+    }
+  };
+}
+
+function copy(source: HTMLCanvasElement): HTMLCanvasElement {
+  const target = document.createElement("canvas");
+  target.width = source.width;
+  target.height = source.height;
+  target.getContext("2d")?.drawImage(source, 0, 0);
+  return target;
+}
