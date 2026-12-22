@@ -87,7 +87,7 @@ export const dust: Theme = {
       ctx.fillStyle = "rgba(190,150,70,.1)";
       ctx.fillRect(0, 0, width, height);
     }
-    ctx.fillStyle = `rgba(139,130,112,${0.09 + level * 0.11})`;
+    ctx.fillStyle = `rgba(139,130,112,${0.09 + level * 0.09})`;
     ctx.fillRect(0, 0, width, height);
     const spot = Math.max(60, Math.sqrt((width * height) / 8));
     for (let top = 0; top < height; top += spot) {
@@ -96,7 +96,7 @@ export const dust: Theme = {
         const y = top + random() * spot;
         const radius = spot * (0.4 + random() * 0.4);
         const blot = ctx.createRadialGradient(x, y, 0, x, y, radius);
-        blot.addColorStop(0, `rgba(122,113,96,${0.14 * level * random()})`);
+        blot.addColorStop(0, `rgba(122,113,96,${0.09 * level * random()})`);
         blot.addColorStop(1, "rgba(122,113,96,0)");
         ctx.fillStyle = blot;
         ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);

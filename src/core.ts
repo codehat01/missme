@@ -5,6 +5,7 @@ import { brushFor, createProgress, type Progress } from "./progress.js";
 import type { MissMe, MissMeOptions, Point, Stage } from "./types.js";
 
 const DONE = 0.7;
+const SETTLE = 4000;
 const MAX_PIXELS = 4_000_000;
 const HIDDEN = "position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;left:8px;bottom:8px;pointer-events:none";
 const SHOWN = "position:absolute;left:8px;bottom:8px;pointer-events:auto;padding:8px 14px;font:600 14px/1.2 system-ui,sans-serif;color:#fff;background:#222;border:2px solid #fff;border-radius:6px;outline:2px solid #222;cursor:pointer";
@@ -67,6 +68,9 @@ export function missme(element: HTMLElement, options: MissMeOptions): MissMe {
     let grid = { width: 1, height: 1 };
     let actor: { startle(): void } | void;
     let dressed = false;
+    let taps = 0;
+    let spot: Point | null = null;
+    let settling = 0;
 
     layer.dataset.missme = "";
     layer.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1";
@@ -119,13 +123,51 @@ export function missme(element: HTMLElement, options: MissMeOptions): MissMe {
       canvas.height = 1;
     }
 
+    function locate(event: MouseEvent): Point {
+      const box = canvas.getBoundingClientRect();
+      return { x: ((event.clientX - box.left) * width) / box.width, y: ((event.clientY - box.top) * height) / box.height };
+    }
+
+    function settle() {
+      if (done || !ctx || !rubbed) return;
+      const old = copy(canvas);
+      old.style.cssText = canvas.style.cssText;
+      rubbed = false;
+      taps = 0;
+      progress = null;
+      width = 0;
+      dressed = false;
+      canvas.width = 1;
+      paint();
+      if (isCalm() || !near) return;
+      canvas.before(old);
+      old.animate({ opacity: [1, 0] }, { duration: 1200 }).onfinish = () => old.remove();
+      canvas.animate({ opacity: [0, 1] }, { duration: 1200 });
+    }
+
+    function leave() {
+      last = null;
+      clearTimeout(settling);
+      if (rubbed) settling = window.setTimeout(settle, SETTLE);
+    }
+
+    function tap(event: MouseEvent) {
+      if (done || !ctx || !theme.tap || !event.detail || canvas.width < 2 || button.contains(event.target as Node)) return;
+      const at = locate(event);
+      spot = at;
+      rubbed = true;
+      if (theme.speck && !isCalm()) puff(event.clientX, event.clientY, 0, -10, 14, 20, theme.speck);
+      if (theme.tap(ctx, { at, count: ++taps, width, height })) finish?.(true);
+    }
+
     function wipe(event: PointerEvent) {
       if (done || !ctx || !progress || canvas.width < 2) return;
-      const box = canvas.getBoundingClientRect();
-      const to = { x: ((event.clientX - box.left) * width) / box.width, y: ((event.clientY - box.top) * height) / box.height };
+      clearTimeout(settling);
+      const to = locate(event);
       const from = last;
       if (from && Math.hypot(to.x - from.x, to.y - from.y) < 2) return;
       last = to;
+      spot = to;
       if (!from) return;
       rubbed = true;
       const radius = brushFor(width, height);
@@ -143,6 +185,7 @@ export function missme(element: HTMLElement, options: MissMeOptions): MissMe {
       if (done) return;
       done = true;
       cleaned = true;
+      clearTimeout(settling);
       events.abort();
       sizes.disconnect();
       sight.disconnect();
@@ -163,15 +206,19 @@ export function missme(element: HTMLElement, options: MissMeOptions): MissMe {
         if (theme.speck) {
           for (let i = 0; i < 16; i++) puff(box.left + Math.random() * box.width, box.top + Math.random() * box.height, 0, -8, 7, 30, theme.speck);
         }
-        const shine = document.createElement("div");
-        shine.style.cssText = "position:absolute;inset:-20% auto -20% 0;width:45%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent)";
-        layer.append(shine);
-        canvas.animate({ opacity: [1, 0] }, { duration: 420, fill: "forwards" });
-        shine.animate({ transform: ["translateX(-120%) skewX(-18deg)", "translateX(340%) skewX(-18deg)"] }, { duration: 700, easing: "ease-out", fill: "forwards" }).onfinish = () => {
+        const over = () => {
           if (!layer.isConnected) return;
           teardown?.();
           teardown = null;
         };
+        if (theme.finish) void theme.finish(layer, canvas, spot ?? { x: width / 2, y: height / 2 }).then(over, over);
+        else {
+          const shine = document.createElement("div");
+          shine.style.cssText = "position:absolute;inset:-20% auto -20% 0;width:45%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent)";
+          layer.append(shine);
+          canvas.animate({ opacity: [1, 0] }, { duration: 420, fill: "forwards" });
+          shine.animate({ transform: ["translateX(-120%) skewX(-18deg)", "translateX(340%) skewX(-18deg)"] }, { duration: 700, easing: "ease-out", fill: "forwards" }).onfinish = over;
+        }
       }
       if (byUser) current.onClean?.();
     };
@@ -188,8 +235,9 @@ export function missme(element: HTMLElement, options: MissMeOptions): MissMe {
     element.addEventListener("pointerdown", event => {
       if (event.pointerType !== "mouse") last = null;
     }, { signal, passive: true });
-    element.addEventListener("pointerleave", () => { last = null; }, { signal });
-    element.addEventListener("pointercancel", () => { last = null; }, { signal });
+    element.addEventListener("pointerleave", leave, { signal });
+    element.addEventListener("click", tap, { signal });
+    element.addEventListener("pointercancel", leave, { signal });
     button.addEventListener("focus", () => { button.style.cssText = SHOWN; }, { signal });
     button.addEventListener("blur", () => { button.style.cssText = HIDDEN; }, { signal });
     button.addEventListener("click", event => {
@@ -201,6 +249,7 @@ export function missme(element: HTMLElement, options: MissMeOptions): MissMe {
 
     teardown = () => {
       done = true;
+      clearTimeout(settling);
       events.abort();
       sizes.disconnect();
       sight.disconnect();

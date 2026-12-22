@@ -6,7 +6,7 @@ Wrap a card in `missme` and tell it when somebody last touched it. After a week 
 
 Good for unpaid invoices, forgotten leads, stale tasks and anything else that should not be ignored.
 
-- No dependencies, about 6 KB gzipped
+- No dependencies, under 8 KB gzipped with both looks
 - Works with plain JavaScript or React
 - Buttons and links under the dust keep working
 - Mouse, touch and keyboard, with reduced motion respected
@@ -46,6 +46,19 @@ card.destroy();
 
 `clean()` plays the clean moment without calling `onClean`.
 
+## Ice
+
+```jsx
+import { ice } from "missme";
+import { MissMe } from "missme/react";
+
+<MissMe since={project.lastOpened} theme={ice} onClean={reopen}>
+  <ProjectCard project={project} />
+</MissMe>
+```
+
+Old cards freeze over. Three taps shatter the ice, and rubbing melts it.
+
 ## Save the date
 
 `missme` does not store anything. When `onClean` runs, save the new date in your app and pass it back as `since`. If you don't, the dust returns on the next page load.
@@ -60,13 +73,15 @@ card.destroy();
 | `intensity` | `"full"`, or `"subtle"` for light dust only | `"full"` |
 | `label` | Text of the button that keyboard and screen reader users get | `"Dust off"` |
 | `disabled` | Turns the effect off | `false` |
-| `theme` | A custom look (experimental) | `dust` |
+| `theme` | `dust`, `ice` or your own | `dust` |
 
 ## Good to know
 
 - Use it on elements that can hold a `div`, such as cards and list items. It does not suit `<img>`, `<input>` or `<tr>`.
 - While dusty, the element gets `position: relative` if it had no position, and `touch-action: pan-y` so sideways rubbing works on phones.
-- Dust is hidden when the page is printed.
+- If someone cleans only part of it and leaves, the dirt settles back after four seconds.
+- Tapping a button on a frozen card still presses the button.
+- Dust and ice are hidden when the page is printed.
 - The package ships as ES modules.
 
 ## Your own theme
@@ -92,6 +107,8 @@ const snow = {
   speck: () => "#fff"
 };
 ```
+
+Themes can also have `tap`, `finish` and `dress`. See `src/ice.ts` and `src/dust.ts` for working examples.
 
 The theme format may change before 1.0.
 

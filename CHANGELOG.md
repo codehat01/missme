@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+- New `ice` look: frost creeps in from the edges, and three taps shatter it. Rubbing melts it.
+- Half-cleaned elements get dirty again four seconds after the person leaves, so small mouse passes no longer add up to an accidental clean.
+- Themes can react to taps and play their own ending.
+
 ## 0.1.0
 
 First version: dust, cobweb, old paper and spider, with a plain JavaScript core and a React component.

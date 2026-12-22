@@ -21,9 +21,18 @@ export interface Stroke {
   radius: number;
 }
 
+export interface Tap {
+  at: Point;
+  count: number;
+  width: number;
+  height: number;
+}
+
 export interface Theme {
   draw(ctx: CanvasRenderingContext2D, scene: Scene): void;
   wipe(ctx: CanvasRenderingContext2D, stroke: Stroke): void;
+  tap?(ctx: CanvasRenderingContext2D, tap: Tap): boolean;
+  finish?(layer: HTMLElement, canvas: HTMLCanvasElement, at: Point): Promise<unknown>;
   dress?(layer: HTMLElement, scene: Scene): { startle(): void } | void;
   speck?(): string;
 }

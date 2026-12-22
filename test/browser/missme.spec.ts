@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-type Win = Window & { start(o: object): void; ago(d: number): number; handle: { update(o: object): void; clean(): void; destroy(): void }; cleaned: number; ready: boolean; lib: { missme: Function; dust: { draw: Function } } };
+type Win = Window & { start(o: object): void; ago(d: number): number; handle: { update(o: object): void; clean(): void; destroy(): void }; cleaned: number; ready: boolean; lib: { missme: Function; dust: { draw: Function }; ice: { draw: Function } } };
 declare const window: Win;
 
 async function open(page: Page, days: number, extra: object = {}) {
@@ -165,10 +165,10 @@ test("subtle has no web, paper or spider", async ({ page }) => {
   expect(await alpha(page)).toBeLessThan(60);
 });
 
-test("text stays readable under the thickest dust", async ({ page }) => {
+for (const look of ["dust", "ice"] as const) test(`text stays readable under the thickest ${look}`, async ({ page }) => {
   await page.goto("/test/browser/plain.html");
   await page.waitForFunction(() => window.ready);
-  const worst = await page.evaluate(() => {
+  const worst = await page.evaluate(name => {
     const width = 400;
     const height = 200;
     const cell = 20;
@@ -182,9 +182,10 @@ test("text stays readable under the thickest dust", async ({ page }) => {
       canvas.width = width;
       canvas.height = height;
       const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
-      window.lib.dust.draw(ctx, { width, height, level: 1, stage: 4, random: Math.random });
+      window.lib[name].draw(ctx, { width, height, level: 1, stage: 4, random: Math.random });
       const data = ctx.getImageData(0, 0, width, height).data;
-      for (let y = 100; y < height; y += cell) for (let x = 0; x < width; x += cell) {
+      const rim = name === "ice" ? cell : 0;
+      for (let y = 100; y < height - rim; y += cell) for (let x = rim; x < width - rim; x += cell) {
         const sums = [0, 0, 0, 0];
         for (let j = 0; j < cell; j++) for (let i = 0; i < cell; i++) {
           const at = ((y + j) * width + x + i) * 4;
@@ -200,8 +201,8 @@ test("text stays readable under the thickest dust", async ({ page }) => {
       }
     }
     return lowest;
-  });
-  console.log("lowest contrast", worst.toFixed(2));
+  }, look);
+  console.log(look, "lowest contrast", worst.toFixed(2));
   expect(worst).toBeGreaterThan(4.5);
 });
 
@@ -238,11 +239,11 @@ test("a finger rubs sideways and still scrolls", async ({ browser, browserName }
   await context.close();
 });
 
-test("a hundred cards stay smooth", async ({ page, browserName }) => {
+for (const look of ["dust", "ice"] as const) test(`a hundred ${look} cards stay smooth`, async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "one engine is enough for timing");
   await page.goto("/test/browser/plain.html");
   await page.waitForFunction(() => window.ready);
-  const result = await page.evaluate(async () => {
+  const result = await page.evaluate(async name => {
     const grid = document.createElement("div");
     grid.style.cssText = "display:grid;grid-template-columns:repeat(3,1fr);gap:16px";
     document.body.append(grid);
@@ -251,7 +252,7 @@ test("a hundred cards stay smooth", async ({ page, browserName }) => {
       const card = document.createElement("div");
       card.style.cssText = "height:200px;background:#fff";
       grid.append(card);
-      window.lib.missme(card, { since: window.ago(95) });
+      window.lib.missme(card, { since: window.ago(95), theme: window.lib[name] });
     }
     const setup = performance.now() - began;
     const frames: number[] = [];
@@ -266,8 +267,8 @@ test("a hundred cards stay smooth", async ({ page, browserName }) => {
     frames.sort((a, b) => a - b);
     const live = [...document.querySelectorAll<HTMLCanvasElement>("[data-missme] canvas")].filter(c => c.width > 1).length;
     return { setup, median: frames[75]!, p95: frames[142]!, live };
-  });
-  console.log("hundred cards", JSON.stringify(result));
+  }, look);
+  console.log("hundred cards", look, JSON.stringify(result));
   expect(result.live).toBeLessThan(40);
   expect(result.median).toBeLessThan(25);
   expect(result.p95).toBeLessThan(60);
@@ -297,4 +298,58 @@ test("react: one layer in strict mode, clean stays clean, latest callback runs",
   await page.locator("#toggle").click();
   await expect(layers(page)).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+const freeze = async (page: Page, days = 95) => {
+  await open(page, 2);
+  await page.evaluate(d => window.handle.update({ since: window.ago(d), theme: window.lib.ice as never }), days);
+  await painted(page);
+};
+
+test("ice cracks on the third tap", async ({ page }) => {
+  await freeze(page);
+  const box = (await page.locator("#card").boundingBox())!;
+  for (const [x, y] of [[60, 60], [300, 50]]) await page.mouse.click(box.x + x!, box.y + y!);
+  expect(await cleaned(page)).toBe(0);
+  await page.mouse.click(box.x + 200, box.y + 170);
+  expect(await cleaned(page)).toBe(1);
+  await expect(layers(page)).toHaveCount(0);
+  expect(await page.locator("#card").getAttribute("style")).toBeFalsy();
+});
+
+test("ice also melts by rubbing, and its button works by keyboard", async ({ page }) => {
+  await freeze(page);
+  await rub(page);
+  expect(await cleaned(page)).toBe(1);
+  await expect(layers(page)).toHaveCount(0);
+  await page.evaluate(() => window.handle.update({ since: window.ago(50) }));
+  await painted(page);
+  await page.getByRole("button", { name: "Dust off" }).focus();
+  await page.keyboard.press("Enter");
+  expect(await cleaned(page)).toBe(2);
+  await expect(layers(page)).toHaveCount(0);
+});
+
+test("ice breaks without shards when motion is reduced", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await freeze(page);
+  const box = (await page.locator("#card").boundingBox())!;
+  for (let i = 0; i < 3; i++) await page.mouse.click(box.x + 60 + i * 20, box.y + 40);
+  await expect(layers(page)).toHaveCount(0);
+  await expect(page.locator("[data-missme-air]")).toHaveCount(0);
+});
+
+test("half-wiped dust settles again after the person leaves", async ({ page }) => {
+  await open(page, 95);
+  const full = await alpha(page, 0, 0.3);
+  await rub(page, 0.4);
+  await page.mouse.move(700, 500);
+  await page.waitForTimeout(1500);
+  expect(await alpha(page, 0, 0.3)).toBeLessThan(full * 0.5);
+  await expect.poll(() => alpha(page, 0, 0.3), { timeout: 6000 }).toBeGreaterThan(full * 0.85);
+  await expect(page.locator("[data-missme] svg")).toHaveCount(1);
+  await rub(page, 0.4);
+  expect(await cleaned(page)).toBe(0);
+  await rub(page);
+  expect(await cleaned(page)).toBe(1);
 });

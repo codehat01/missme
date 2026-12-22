@@ -1,6 +1,6 @@
 {
   "name": "missme",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Your UI misses you. Elements nobody touches gather dust, and people rub them clean.",
   "keywords": [
     "ui",
@@ -10,7 +10,8 @@
     "canvas",
     "react",
     "stale",
-    "microinteraction"
+    "microinteraction",
+    "ice"
   ],
   "license": "MIT",
   "author": "codehat01",
